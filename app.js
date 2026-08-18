@@ -1,0 +1,634 @@
+'use strict';
+
+/* =====================================================================
+   Fanta Mantra Manager — app.js
+   Richiede, caricati via CDN in index.html:
+     - @supabase/supabase-js v2  (global: window.supabase)
+     - SheetJS / xlsx            (global: window.XLSX)
+   ===================================================================== */
+
+/* ---------------- Config ---------------- */
+const LS_KEY = 'fantaMantraConfig';
+const HARDCODED = window.FANTA_CONFIG || {}; // opzionale: configurazione statica
+
+let config = { ...HARDCODED };
+try {
+  const stored = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+  config = { ...HARDCODED, ...stored };
+} catch (e) { /* ignora localStorage corrotto */ }
+
+let supabase = null;
+let teams = [];                  // [{ id, nome }]
+let playersById = new Map();     // id -> giocatore (stato editabile)
+let dirtyIds = new Set();        // id con modifiche non salvate
+let parsedRows = null;           // righe lette dal file xlsx
+
+const CONTRATTI = ['2ANNI', 'U21', '3ANNI', 'ESTERO', 'ACQ'];
+const NUOVI_CONTRATTI = [...CONTRATTI, 'NOCONF'];
+
+/* ---------------- Utility ---------------- */
+const $  = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function fmtNum(v) {
+  if (v === null || v === undefined || v === '') return '';
+  const n = Number(v);
+  return isNaN(n) ? String(v) : n.toLocaleString('it-IT', { maximumFractionDigits: 2 });
+}
+
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 300);
+  }, 3800);
+}
+
+function setStatus(text, ok) {
+  const el = $('#conn-status');
+  el.classList.toggle('online', !!ok);
+  el.classList.toggle('offline', !ok);
+  el.querySelector('.label').textContent = text;
+}
+
+function saveConfig() { localStorage.setItem(LS_KEY, JSON.stringify(config)); }
+
+function hasConfig() { return !!(config.supabaseUrl && config.supabaseAnonKey); }
+
+function getClient() {
+  if (typeof window.supabase === 'undefined') {
+    throw new Error('Libreria supabase-js non caricata (controlla la connessione).');
+  }
+  if (!hasConfig()) {
+    throw new Error('Configura prima URL e anon key nella tab Impostazioni.');
+  }
+  if (!supabase) {
+    supabase = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+  }
+  return supabase;
+}
+
+/* ---------------- Mappatura colonne xlsx ---------------- */
+const COLUMN_MAP = {
+  id:                    ['Id'],
+  ruolo:                 ['R'],
+  ruolo_mantra:          ['RM'],
+  nome:                  ['Nome'],
+  squadra:               ['Squadra'],
+  quotazione_attuale_m:  ['Qt.A M'],
+  quotazione_iniziale_m: ['Qt.I M'],
+  differenza_m:          ['Diff.M'],
+  fvm_m:                 ['FVM M'],
+};
+
+// Normalizzazione tollerante: ignora spazi, maiuscole, punti ("Qt.A M" ≡ "qtam")
+function normalizeHeader(h) {
+  return String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function clean(v) {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim();
+  return s === '' ? null : s;
+}
+
+function toNumber(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return v;
+  let s = String(v).trim().replace(/\s/g, '');
+  if (!s) return null;
+  // separatore migliaia italiano: "1.234" -> 1234
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  // decimale con virgola, anche con migliaia: "1.234,56" -> 1234.56
+  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (s.includes(',')) s = s.replace(',', '.');
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
+function toInt(v) {
+  const n = toNumber(v);
+  return n === null ? null : Math.round(n);
+}
+
+function parseWorkbook(data) {
+  if (typeof XLSX === 'undefined') {
+    throw new Error('Libreria SheetJS non caricata (controlla la connessione).');
+  }
+  const wb = XLSX.read(data, { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const json = XLSX.utils.sheet_to_json(ws, { defval: null });
+  if (!json.length) throw new Error('Il file non contiene righe.');
+
+  const headers = Object.keys(json[0]);
+  const found = {};
+  for (const [field, names] of Object.entries(COLUMN_MAP)) {
+    const h = headers.find(h => names.some(n => normalizeHeader(n) === normalizeHeader(h)));
+    found[field] = h || null;
+  }
+  const missing = Object.entries(found)
+    .filter(([, h]) => !h)
+    .map(([f]) => COLUMN_MAP[f][0]);
+  if (missing.length) {
+    throw new Error('Colonne non trovate nel file: ' + missing.join(', '));
+  }
+
+  const rows = [];
+  for (const r of json) {
+    const id = parseInt(r[found.id], 10);
+    const nome = clean(r[found.nome]);
+    if (!id || !nome) continue;
+    rows.push({
+      id,
+      ruolo: clean(r[found.ruolo]),
+      ruolo_mantra: clean(r[found.ruolo_mantra]),
+      nome,
+      squadra: clean(r[found.squadra]),
+      quotazione_attuale_m: toNumber(r[found.quotazione_attuale_m]),
+      quotazione_iniziale_m: toNumber(r[found.quotazione_iniziale_m]),
+      differenza_m: toNumber(r[found.differenza_m]),
+      fvm_m: toInt(r[found.fvm_m]),
+    });
+  }
+  return rows;
+}
+
+/* ---------------- Upload xlsx ---------------- */
+function handleFile(file) {
+  if (!file) return;
+  if (!/\.(xlsx|xls)$/i.test(file.name)) {
+    toast('Formato non supportato: scegli un file .xlsx o .xls', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      parsedRows = parseWorkbook(new Uint8Array(e.target.result));
+      showPreview(parsedRows);
+      toast(`Letto ${parsedRows.length} giocatori da "${file.name}"`, 'success');
+    } catch (err) {
+      parsedRows = null;
+      toast('Errore durante la lettura: ' + err.message, 'error');
+      console.error(err);
+    }
+  };
+  reader.onerror = () => toast('Impossibile leggere il file.', 'error');
+  reader.readAsArrayBuffer(file);
+}
+
+function showPreview(rows) {
+  $('#preview-count').textContent = rows.length;
+  const tbody = $('#preview-body');
+  tbody.innerHTML = '';
+  for (const r of rows.slice(0, 10)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td class="num">${r.id}</td>` +
+      `<td>${esc(r.ruolo_mantra || '')}</td>` +
+      `<td><strong>${esc(r.nome)}</strong></td>` +
+      `<td>${esc(r.squadra || '')}</td>` +
+      `<td class="num">${fmtNum(r.quotazione_attuale_m)}</td>` +
+      `<td class="num">${fmtNum(r.quotazione_iniziale_m)}</td>` +
+      `<td class="num">${fmtNum(r.differenza_m)}</td>` +
+      `<td class="num">${r.fvm_m ?? ''}</td>`;
+    tbody.appendChild(tr);
+  }
+  $('#preview').hidden = false;
+  $('#upload-status').textContent = '';
+}
+
+async function uploadParsedRows() {
+  if (!parsedRows || !parsedRows.length) return;
+  const btn = $('#btn-upload');
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Caricamento…';
+  $('#upload-status').textContent = '';
+  try {
+    const client = getClient();
+    const chunkSize = 500;
+    let done = 0;
+    for (let i = 0; i < parsedRows.length; i += chunkSize) {
+      const chunk = parsedRows.slice(i, i + chunkSize);
+      const { error } = await client.from('players').upsert(chunk, { onConflict: 'id' });
+      if (error) throw error;
+      done += chunk.length;
+      $('#upload-status').textContent = `Caricati ${done} / ${parsedRows.length} giocatori…`;
+    }
+    toast(`Upsert completato: ${done} giocatori inseriti o aggiornati`, 'success');
+    await refreshPlayers();
+  } catch (err) {
+    toast("Errore durante l'upload: " + err.message, 'error');
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+    $('#upload-status').textContent = '';
+  }
+}
+
+/* ---------------- Dati da Supabase ---------------- */
+async function refreshTeams() {
+  try {
+    const client = getClient();
+    const { data, error } = await client.from('fanta_teams').select('id, nome').order('nome');
+    if (error) throw error;
+    teams = data || [];
+    renderTeams();
+    populateTeamFilter();
+  } catch (err) {
+    toast('Errore caricamento squadre: ' + err.message, 'error');
+  }
+}
+
+async function refreshPlayers() {
+  try {
+    const client = getClient();
+    const { data, error } = await client.from('players').select('*').order('nome');
+    if (error) throw error;
+    playersById = new Map();
+    for (const p of (data || [])) playersById.set(p.id, p);
+    dirtyIds.clear();
+    populateFiltersFromPlayers();
+    renderPlayers();
+    updateStats();
+  } catch (err) {
+    toast('Errore caricamento giocatori: ' + err.message, 'error');
+  }
+}
+
+/* ---------------- Filtri ---------------- */
+function currentFilters() {
+  return {
+    q: $('#filter-q').value.trim().toLowerCase(),
+    rm: $('#filter-rm').value,
+    sq: $('#filter-squadra').value,
+    team: $('#filter-team').value,
+    contratto: $('#filter-contratto').value,
+    senzaTeam: $('#filter-senza-team').checked,
+  };
+}
+
+function filteredPlayers() {
+  const f = currentFilters();
+  return [...playersById.values()].filter(p => {
+    if (f.q) {
+      const hay = `${p.nome} ${p.squadra || ''} ${p.ruolo_mantra || ''}`.toLowerCase();
+      if (!hay.includes(f.q)) return false;
+    }
+    if (f.rm && p.ruolo_mantra !== f.rm) return false;
+    if (f.sq && p.squadra !== f.sq) return false;
+    if (f.team && (p.fanta_team_id == null || String(p.fanta_team_id) !== f.team)) return false;
+    if (f.contratto && (p.tipo_contratto || '') !== f.contratto) return false;
+    if (f.senzaTeam && p.fanta_team_id != null) return false;
+    return true;
+  });
+}
+
+function fillSelect(sel, values, placeholder) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${esc(placeholder)}</option>` +
+    values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  sel.value = cur;
+}
+
+function populateFiltersFromPlayers() {
+  const rm = new Set();
+  const sq = new Set();
+  for (const p of playersById.values()) {
+    if (p.ruolo_mantra) rm.add(p.ruolo_mantra);
+    if (p.squadra) sq.add(p.squadra);
+  }
+  fillSelect($('#filter-rm'), [...rm].sort(), 'Ruolo (RM): tutti');
+  fillSelect($('#filter-squadra'), [...sq].sort(), 'Squadra: tutte');
+}
+
+function populateTeamFilter() {
+  const sel = $('#filter-team');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Fanta squadra: tutte</option>' +
+    teams.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('');
+  sel.value = cur;
+}
+
+/* ---------------- Tabella giocatori ---------------- */
+function contractOptions(current, list) {
+  let out = '<option value="">—</option>';
+  for (const c of list) {
+    out += `<option value="${c}" ${current === c ? 'selected' : ''}>${c}</option>`;
+  }
+  return out;
+}
+
+function teamOptions(current) {
+  let out = '<option value="">— nessuna —</option>';
+  for (const t of teams) {
+    out += `<option value="${t.id}" ${String(current) === String(t.id) ? 'selected' : ''}>${esc(t.nome)}</option>`;
+  }
+  return out;
+}
+
+function renderPlayers() {
+  const list = filteredPlayers();
+  const tbody = $('#players-body');
+  tbody.innerHTML = '';
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="11" class="empty">Nessun giocatore trovato.</td></tr>';
+    return;
+  }
+  for (const p of list) {
+    const tr = document.createElement('tr');
+    tr.dataset.id = p.id;
+    tr.innerHTML =
+      `<td class="num">${p.id}</td>` +
+      `<td><strong>${esc(p.nome)}</strong><br><span class="sub">${esc(p.squadra || '')} · ${esc(p.ruolo_mantra || '')}</span></td>` +
+      `<td class="num">${fmtNum(p.quotazione_attuale_m)}</td>` +
+      `<td class="num">${p.fvm_m ?? ''}</td>` +
+      `<td><select class="edit" data-field="fanta_team_id">${teamOptions(p.fanta_team_id)}</select></td>` +
+      `<td><input type="number" step="0.5" min="0" class="edit" data-field="costo_asta" value="${p.costo_asta ?? ''}"></td>` +
+      `<td><select class="edit" data-field="tipo_contratto">${contractOptions(p.tipo_contratto, CONTRATTI)}</select></td>` +
+      `<td><input type="number" step="1" class="edit" data-field="legge_balde" value="${p.legge_balde ?? ''}"></td>` +
+      `<td><input type="checkbox" class="edit" data-field="clausola" ${p.clausola ? 'checked' : ''}></td>` +
+      `<td><select class="edit" data-field="nuovo_contratto">${contractOptions(p.nuovo_contratto, NUOVI_CONTRATTI)}</select></td>` +
+      `<td><button class="btn btn-small btn-save" ${dirtyIds.has(p.id) ? '' : 'disabled'}>Salva</button></td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function markDirty(id, tr) {
+  dirtyIds.add(id);
+  const btn = tr ? tr.querySelector('.btn-save') : null;
+  if (btn) btn.disabled = false;
+  updateDirtyUI();
+}
+
+function updateDirtyUI() {
+  const btn = $('#btn-save-all');
+  btn.disabled = dirtyIds.size === 0;
+  btn.textContent = `Salva modifiche (${dirtyIds.size})`;
+}
+
+function onRowInput(e) {
+  const tr = e.target.closest('tr');
+  if (!tr) return;
+  const p = playersById.get(Number(tr.dataset.id));
+  if (!p) return;
+  const field = e.target.dataset.field;
+  if (!field) return;
+  const raw = e.target.value;
+  if (field === 'costo_asta' || field === 'legge_balde') {
+    const n = Number(raw);
+    p[field] = (raw === '' || isNaN(n)) ? null : n;
+  } else {
+    p[field] = raw;
+  }
+  markDirty(p.id, tr);
+}
+
+function onRowChange(e) {
+  const tr = e.target.closest('tr');
+  if (!tr) return;
+  const p = playersById.get(Number(tr.dataset.id));
+  if (!p) return;
+  const field = e.target.dataset.field;
+  if (!field) return;
+  const t = e.target;
+  if (t.type === 'checkbox') {
+    p[field] = t.checked;
+  } else if (field === 'fanta_team_id') {
+    p[field] = t.value === '' ? null : Number(t.value);
+  } else {
+    p[field] = t.value === '' ? null : t.value;
+  }
+  markDirty(p.id, tr);
+}
+
+async function onRowClick(e) {
+  const btn = e.target.closest('.btn-save');
+  if (!btn) return;
+  const tr = btn.closest('tr');
+  const id = Number(tr.dataset.id);
+  btn.disabled = true;
+  try {
+    await savePlayers([id]);
+    toast('Giocatore salvato', 'success');
+  } catch (err) {
+    toast('Errore salvataggio: ' + err.message, 'error');
+    btn.disabled = false;
+  }
+}
+
+async function saveAllDirty() {
+  if (!dirtyIds.size) return;
+  const ids = [...dirtyIds];
+  const btn = $('#btn-save-all');
+  btn.disabled = true;
+  try {
+    await savePlayers(ids);
+    toast(`Salvati ${ids.length} giocatori`, 'success');
+  } catch (err) {
+    toast('Errore salvataggio: ' + err.message, 'error');
+  }
+  updateDirtyUI();
+}
+
+async function savePlayers(ids) {
+  const client = getClient();
+  const payload = ids.map(id => {
+    const p = playersById.get(id);
+    return {
+      id: p.id,
+      fanta_team_id: p.fanta_team_id ?? null,
+      costo_asta: p.costo_asta ?? null,
+      tipo_contratto: p.tipo_contratto || null,
+      legge_balde: p.legge_balde ?? null,
+      clausola: !!p.clausola,
+      nuovo_contratto: p.nuovo_contratto || null,
+    };
+  });
+  const { error } = await client.from('players').upsert(payload, { onConflict: 'id' });
+  if (error) throw error;
+  ids.forEach(id => dirtyIds.delete(id));
+  renderPlayers();
+  updateStats();
+  renderTeams();
+}
+
+/* ---------------- Stats ---------------- */
+function updateStats() {
+  const list = [...playersById.values()];
+  const withTeam = list.filter(p => p.fanta_team_id != null);
+  const totalAsta = list.reduce((s, p) => s + (p.costo_asta || 0), 0);
+  $('#stat-players').textContent = list.length;
+  $('#stat-with-team').textContent = withTeam.length;
+  $('#stat-without-team').textContent = list.length - withTeam.length;
+  $('#stat-asta').textContent = totalAsta.toLocaleString('it-IT') + ' €';
+}
+
+/* ---------------- Fanta Squadre ---------------- */
+async function addTeam() {
+  const input = $('#new-team-name');
+  const nome = input.value.trim();
+  if (!nome) { toast('Inserisci un nome per la squadra', 'error'); return; }
+  try {
+    const client = getClient();
+    const { error } = await client.from('fanta_teams').insert({ nome });
+    if (error) throw error;
+    input.value = '';
+    await refreshTeams();
+    toast(`Fanta squadra "${nome}" creata`, 'success');
+  } catch (err) {
+    toast('Errore: ' + err.message, 'error');
+  }
+}
+
+function renderTeams() {
+  const tbody = $('#teams-body');
+  tbody.innerHTML = '';
+  if (!teams.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty">Nessuna squadra. Aggiungine una qui sopra.</td></tr>';
+    return;
+  }
+  const counts = new Map();
+  for (const p of playersById.values()) {
+    if (p.fanta_team_id != null) counts.set(p.fanta_team_id, (counts.get(p.fanta_team_id) || 0) + 1);
+  }
+  for (const t of teams) {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td><strong>${esc(t.nome)}</strong></td>` +
+      `<td class="num">${counts.get(t.id) || 0}</td>` +
+      `<td><button class="btn btn-small btn-rename" data-id="${t.id}">Rinomina</button></td>` +
+      `<td><button class="btn btn-small btn-danger btn-del" data-id="${t.id}">Elimina</button></td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+async function onTeamAction(e) {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  try {
+    const client = getClient();
+    if (btn.classList.contains('btn-del')) {
+      if (!confirm('Eliminare la squadra? I suoi giocatori resteranno senza fanta squadra.')) return;
+      const { error } = await client.from('fanta_teams').delete().eq('id', id);
+      if (error) throw error;
+      await refreshTeams();
+      await refreshPlayers();
+      toast('Squadra eliminata', 'success');
+    } else if (btn.classList.contains('btn-rename')) {
+      const team = teams.find(t => t.id === id);
+      const nome = prompt('Nuovo nome:', team ? team.nome : '');
+      if (!nome || !nome.trim() || nome.trim() === (team && team.nome)) return;
+      const { error } = await client.from('fanta_teams').update({ nome: nome.trim() }).eq('id', id);
+      if (error) throw error;
+      await refreshTeams();
+      toast('Squadra rinominata', 'success');
+    }
+  } catch (err) {
+    toast('Errore: ' + err.message, 'error');
+  }
+}
+
+/* ---------------- Impostazioni ---------------- */
+function saveAndConnect() {
+  config.supabaseUrl = $('#cfg-url').value.trim().replace(/\/+$/, '');
+  config.supabaseAnonKey = $('#cfg-key').value.trim();
+  if (!config.supabaseUrl || !config.supabaseAnonKey) {
+    toast('Compila URL e anon key.', 'error');
+    return;
+  }
+  saveConfig();
+  supabase = null;
+  setStatus('Connessione…', false);
+  toast('Configurazione salvata', 'success');
+  testConnection();
+}
+
+async function testConnection() {
+  try {
+    const client = getClient();
+    const { error } = await client.from('fanta_teams').select('id').limit(1);
+    if (error) throw error;
+    setStatus('Connesso', true);
+    await refreshTeams();
+    await refreshPlayers();
+    toast('Connesso a Supabase', 'success');
+  } catch (err) {
+    setStatus('Errore di connessione', false);
+    toast('Connessione fallita: ' + err.message, 'error');
+  }
+}
+
+/* ---------------- Tabs ---------------- */
+function switchTab(name) {
+  $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
+  // Ricarica solo se i dati non sono ancora in memoria:
+  // evita di cancellare modifiche non salvate cambiando tab.
+  if (name === 'teams' && hasConfig() && teams.length === 0) refreshTeams();
+  if (name === 'players' && hasConfig() && playersById.size === 0) refreshPlayers();
+}
+
+/* ---------------- Eventi ---------------- */
+function bindEvents() {
+  // Tabs
+  $$('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+  // Upload
+  const dz = $('#dropzone');
+  const fileInput = $('#file-input');
+  dz.addEventListener('click', e => {
+    if (e.target.tagName !== 'LABEL') fileInput.click();
+  });
+  ['dragover', 'dragenter'].forEach(ev =>
+    dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); })
+  );
+  ['dragleave', 'drop'].forEach(ev =>
+    dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); })
+  );
+  dz.addEventListener('drop', e => handleFile(e.dataTransfer.files && e.dataTransfer.files[0]));
+  fileInput.addEventListener('change', e => { handleFile(e.target.files[0]); fileInput.value = ''; });
+  $('#btn-upload').addEventListener('click', uploadParsedRows);
+
+  // Filtri giocatori
+  $('#filter-q').addEventListener('input', renderPlayers);
+  ['filter-rm', 'filter-squadra', 'filter-team', 'filter-contratto']
+    .forEach(id => $(`#${id}`).addEventListener('change', renderPlayers));
+  $('#filter-senza-team').addEventListener('change', renderPlayers);
+  $('#btn-save-all').addEventListener('click', saveAllDirty);
+
+  // Tabella giocatori (delegazione)
+  const body = $('#players-body');
+  body.addEventListener('input', onRowInput);
+  body.addEventListener('change', onRowChange);
+  body.addEventListener('click', onRowClick);
+
+  // Fanta squadre
+  $('#btn-add-team').addEventListener('click', addTeam);
+  $('#new-team-name').addEventListener('keydown', e => { if (e.key === 'Enter') addTeam(); });
+  $('#teams-body').addEventListener('click', onTeamAction);
+
+  // Impostazioni
+  $('#btn-save-config').addEventListener('click', saveAndConnect);
+}
+
+/* ---------------- Init ---------------- */
+document.addEventListener('DOMContentLoaded', () => {
+  bindEvents();
+  $('#cfg-url').value = config.supabaseUrl || '';
+  $('#cfg-key').value = config.supabaseAnonKey || '';
+  if (hasConfig()) testConnection();
+});

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fanta Mantra Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">⚽</span>
+      <div>
+        <h1>Fanta Mantra Manager</h1>
+        <p class="tagline">Gestione listone, aste e contratti</p>
+      </div>
+    </div>
+    <div id="conn-status" class="status offline">
+      <span class="dot"></span>
+      <span class="label">Non connesso</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="players">Giocatori</button>
+    <button class="tab-btn" data-tab="teams">Fanta Squadre</button>
+    <button class="tab-btn" data-tab="settings">Impostazioni</button>
+  </nav>
+
+  <main>
+
+    <!-- ==================== GIOCATORI ==================== -->
+    <section id="tab-players" class="tab active">
+
+      <div class="card">
+        <h2>📥 Carica listone (XLSX)</h2>
+        <p class="muted">
+          Carica il file del listone: i giocatori vengono <strong>inseriti o aggiornati</strong>
+          (upsert sulla colonna <code>Id</code>). Le informazioni manuali
+          (fanta squadra, costo asta, contratti…) <strong>non vengono toccate</strong>.
+        </p>
+        <div id="dropzone" class="dropzone">
+          <p class="dz-main">Trascina qui il file <strong>.xlsx</strong></p>
+          <p class="muted">oppure <label class="link" for="file-input">sfoglia i file</label></p>
+          <input type="file" id="file-input" accept=".xlsx,.xls" hidden>
+        </div>
+        <div id="upload-status" class="muted upload-status"></div>
+
+        <div id="preview" class="preview" hidden>
+          <h3>Anteprima — <span id="preview-count">0</span> righe lette</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Id</th><th>RM</th><th>Nome</th><th>Squadra</th>
+                  <th class="num">Qt.A M</th><th class="num">Qt.I M</th>
+                  <th class="num">Diff.M</th><th class="num">FVM M</th>
+                </tr>
+              </thead>
+              <tbody id="preview-body"></tbody>
+            </table>
+          </div>
+          <div class="actions">
+            <button id="btn-upload" class="btn primary">Carica in Supabase (upsert)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stats">
+          <div class="stat"><span class="value" id="stat-players">0</span><span class="label">Giocatori</span></div>
+          <div class="stat"><span class="value" id="stat-with-team">0</span><span class="label">Con fanta squadra</span></div>
+          <div class="stat"><span class="value" id="stat-without-team">0</span><span class="label">Liberi</span></div>
+          <div class="stat"><span class="value" id="stat-asta">0 €</span><span class="label">Costo asta totale</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📋 Giocatori</h2>
+        <div class="filters">
+          <input type="search" id="filter-q" placeholder="Cerca nome / squadra…">
+          <select id="filter-rm"><option value="">Ruolo (RM): tutti</option></select>
+          <select id="filter-squadra"><option value="">Squadra: tutte</option></select>
+          <select id="filter-team"><option value="">Fanta squadra: tutte</option></select>
+          <select id="filter-contratto">
+            <option value="">Contratto: tutti</option>
+            <option>2ANNI</option><option>U21</option><option>3ANNI</option><option>ESTERO</option><option>ACQ</option>
+          </select>
+          <label class="checkbox"><input type="checkbox" id="filter-senza-team"> Solo liberi</label>
+          <button id="btn-save-all" class="btn primary" disabled>Salva modifiche (0)</button>
+        </div>
+        <div class="table-wrap">
+          <table class="players">
+            <thead>
+              <tr>
+                <th>Id</th>
+                <th>Giocatore</th>
+                <th class="num">Qt.A M</th>
+                <th class="num">FVM M</th>
+                <th>Fanta squadra</th>
+                <th>Costo asta (€)</th>
+                <th>Contratto</th>
+                <th>Legge Balde</th>
+                <th>Clausola</th>
+                <th>Nuovo contratto</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="players-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FANTA SQUADRE ==================== -->
+    <section id="tab-teams" class="tab">
+      <div class="card">
+        <h2>🏆 Fanta Squadre</h2>
+        <div class="row">
+          <input type="text" id="new-team-name" placeholder="Nome nuova squadra…">
+          <button id="btn-add-team" class="btn primary">Aggiungi</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Nome</th><th class="num">Giocatori</th><th></th><th></th></tr></thead>
+            <tbody id="teams-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== IMPOSTAZIONI ==================== -->
+    <section id="tab-settings" class="tab">
+      <div class="card">
+        <h2>⚙️ Impostazioni Supabase</h2>
+        <p class="muted">
+          Inserisci URL del progetto e chiave <code>anon</code>
+          (Supabase Dashboard → Settings → API). Vengono salvate solo nel browser (localStorage).
+        </p>
+        <label class="field">Supabase URL
+          <input type="url" id="cfg-url" placeholder="https://pgdbsfzdpompxnimjwsh.supabase.co">
+        </label>
+        <label class="field">Anon key
+          <input type="text" id="cfg-key" placeholder="sb_publishable_CgMFefzIZ7T_R4jMzZqOkQ_x5WQ8LqX">
+        </label>
+        <div class="actions">
+          <button id="btn-save-config" class="btn primary">Salva e connetti</button>
+        </div>
+
+        <h3>Setup rapido</h3>
+        <ol class="muted">
+          <li>Crea un progetto su <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a></li>
+          <li>Apri <strong>SQL Editor</strong> ed esegui il contenuto di <code>schema.sql</code></li>
+          <li>Incolla qui URL e anon key (Settings → API) e premi <em>Salva e connetti</em></li>
+          <li>Vai su <strong>Giocatori</strong>, carica il file <code>.xlsx</code> del listone e premi <em>Carica in Supabase</em></li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toasts"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
