@@ -55,6 +55,21 @@ fanta squadra, tipo contratto, "solo liberi".
 Tab dedicata per creare, rinominare ed eliminare le squadre. L'eliminazione non
 cancella i giocatori: restano senza fanta squadra (`on delete set null`).
 
+## Login admin
+
+Senza login si vede **solo la tab Giocatori** (in sola lettura). Per gestire
+listone, fanta squadre e dati serve l'accesso come **admin**:
+
+1. Crea l'utente admin in Supabase:
+   Dashboard → **Authentication** → **Users** → **Add user**
+   (email + password, attiva *Auto confirm user*).
+2. Nella tab **Supabase** imposta l'**Email admin**: solo quell'account potrà
+   accedere. Premi *Salva e connetti*.
+3. In alto a destra premi **🔐 Admin** e inserisci email/password dell'admin.
+
+Dopo il login vedrai tutte le tab (Giocatori, Fanta Squadre, Supabase) e i campi
+modificabili; con **Esci** torni alla modalità sola lettura.
+
 ## Configurazione statica (opzionale)
 
 Se preferisci non usare localStorage, definisci prima di `app.js`:
@@ -63,17 +78,21 @@ Se preferisci non usare localStorage, definisci prima di `app.js`:
 <script>
   window.FANTA_CONFIG = {
     supabaseUrl: 'https://xxxx.supabase.co',
-    supabaseAnonKey: 'eyJ...'
+    supabaseAnonKey: 'eyJ...',
+    adminEmail: 'admin@example.com'
   };
 </script>
 ```
 
 ## Sicurezza
 
-Le policy RLS incluse in `schema.sql` permettono a chiunque possegga la **anon key**
-di leggere e scrivere (comodo per un'app client-only). In produzione:
-- limitale all'utente autenticato, oppure
-- usa il **service role** lato server (mai nel browser).
+Le policy RLS in `schema.sql` (idempotenti, rieseguibili) consentono:
+- **lettura** a chiunque (giocatori visibili senza login);
+- **scrittura** (insert/update/delete) solo agli utenti **autenticati**:
+  chi possiede la anon key può leggere ma non modificare nulla.
+
+Per altri scenari, ad esempio un backend con **service role**, puoi adattare
+le policy di conseguenza (mai esporre la service key nel browser).
 
 ## Note tecniche
 

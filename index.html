@@ -16,9 +16,18 @@
         <p class="tagline">Gestione listone, aste e contratti</p>
       </div>
     </div>
-    <div id="conn-status" class="status offline">
-      <span class="dot"></span>
-      <span class="label">Non connesso</span>
+    <div class="topbar-right">
+      <div id="conn-status" class="status offline">
+        <span class="dot"></span>
+        <span class="label">Non connesso</span>
+      </div>
+      <div id="auth-area">
+        <button id="btn-login-open" class="btn btn-small">🔐 Admin</button>
+        <div id="admin-info" hidden>
+          <span class="admin-email" id="admin-email"></span>
+          <button id="btn-logout" class="btn btn-small">Esci</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -33,7 +42,7 @@
     <!-- ==================== GIOCATORI ==================== -->
     <section id="tab-players" class="tab active">
 
-      <div class="card hint">
+      <div class="card hint" id="upload-hint">
         <p class="muted">📥 Per caricare o aggiornare il listone (file <code>.xlsx</code>) usa la tab <strong>Supabase</strong>.</p>
       </div>
 
@@ -147,7 +156,10 @@
           <input type="url" id="cfg-url" placeholder="https://pgdbsfzdpompxnimjwsh.supabase.co">
         </label>
         <label class="field">Anon key
-          <input type="text" id="cfg-key" placeholder="sb_publishable_CgMFefzIZ7T_R4jMzZqOkQ_x5WQ8LqX">
+          <input type="text" id="cfg-key" placeholder="sb_publishable_…">
+        </label>
+        <label class="field">Email admin (solo questo account può accedere alla gestione)
+          <input type="email" id="cfg-admin-email" placeholder="admin@example.com">
         </label>
         <div class="actions">
           <button id="btn-save-config" class="btn primary">Salva e connetti</button>
@@ -164,6 +176,24 @@
     </section>
 
   </main>
+
+  <div id="login-modal" class="modal-overlay" hidden>
+    <div class="modal">
+      <h2>🔐 Accesso admin</h2>
+      <p class="muted">Solo l'account amministratore può gestire listone, fanta squadre e dati.</p>
+      <label class="field">Email
+        <input type="email" id="login-email" placeholder="admin@example.com" autocomplete="username">
+      </label>
+      <label class="field">Password
+        <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password">
+      </label>
+      <div id="login-error" class="error-text" hidden></div>
+      <div class="actions">
+        <button id="btn-login-cancel" class="btn">Annulla</button>
+        <button id="btn-login" class="btn primary">Accedi</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toasts"></div>
 

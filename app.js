@@ -26,6 +26,8 @@ let playersById = new Map();     // id -> giocatore (stato editabile)
 let dirtyIds = new Set();        // id con modifiche non salvate
 let parsedRows = null;           // righe lette dal file xlsx
 let parsedSheetName = null;      // nome del foglio da cui sono state lette
+let currentUser = null;          // utente autenticato (admin)
+let isAdmin = false;             // true se loggato come admin
 
 const CONTRATTI = ['2ANNI', 'U21', '3ANNI', 'ESTERO', 'ACQ'];
 const NUOVI_CONTRATTI = [...CONTRATTI, 'NOCONF'];
@@ -81,6 +83,11 @@ function getClient() {
     supabaseClient = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
   }
   return supabaseClient;
+}
+
+function isAdminEmail(email) {
+  const allowed = (config.adminEmail || '').trim().toLowerCase();
+  return !!allowed && (email || '').trim().toLowerCase() === allowed;
 }
 
 /* ---------------- Mappatura colonne xlsx ---------------- */
@@ -243,6 +250,7 @@ function showPreview(rows) {
 }
 
 async function uploadParsedRows() {
+  if (!isAdmin) return;
   if (!parsedRows || !parsedRows.length) return;
   const btn = $('#btn-upload');
   const original = btn.textContent;
@@ -384,18 +392,35 @@ function renderPlayers() {
   for (const p of list) {
     const tr = document.createElement('tr');
     tr.dataset.id = p.id;
-    tr.innerHTML =
-      `<td class="num">${p.id}</td>` +
-      `<td><strong>${esc(p.nome)}</strong><br><span class="sub">${esc(p.squadra || '')} · ${esc(p.ruolo_mantra || '')}</span></td>` +
-      `<td class="num">${fmtNum(p.quotazione_attuale_m)}</td>` +
-      `<td class="num">${p.fvm_m ?? ''}</td>` +
-      `<td><select class="edit" data-field="fanta_team_id">${teamOptions(p.fanta_team_id)}</select></td>` +
-      `<td><input type="number" step="0.5" min="0" class="edit" data-field="costo_asta" value="${p.costo_asta ?? ''}"></td>` +
-      `<td><select class="edit" data-field="tipo_contratto">${contractOptions(p.tipo_contratto, CONTRATTI)}</select></td>` +
-      `<td><input type="number" step="1" class="edit" data-field="legge_balde" value="${p.legge_balde ?? ''}"></td>` +
-      `<td><input type="checkbox" class="edit" data-field="clausola" ${p.clausola ? 'checked' : ''}></td>` +
-      `<td><select class="edit" data-field="nuovo_contratto">${contractOptions(p.nuovo_contratto, NUOVI_CONTRATTI)}</select></td>` +
-      `<td><button class="btn btn-small btn-save" ${dirtyIds.has(p.id) ? '' : 'disabled'}>Salva</button></td>`;
+    if (!isAdmin) {
+      // Modalità sola lettura (ospite): nessun campo modificabile.
+      const team = teams.find(t => t.id === p.fanta_team_id);
+      tr.innerHTML =
+        `<td class="num">${p.id}</td>` +
+        `<td><strong>${esc(p.nome)}</strong><br><span class="sub">${esc(p.squadra || '')} · ${esc(p.ruolo_mantra || '')}</span></td>` +
+        `<td class="num">${fmtNum(p.quotazione_attuale_m)}</td>` +
+        `<td class="num">${p.fvm_m ?? ''}</td>` +
+        `<td>${esc(team ? team.nome : '—')}</td>` +
+        `<td class="num">${p.costo_asta == null ? '—' : fmtNum(p.costo_asta)}</td>` +
+        `<td>${esc(p.tipo_contratto || '—')}</td>` +
+        `<td class="num">${p.legge_balde == null ? '—' : p.legge_balde}</td>` +
+        `<td>${p.clausola ? '✔ sì' : '—'}</td>` +
+        `<td>${esc(p.nuovo_contratto || '—')}</td>` +
+        `<td></td>`;
+    } else {
+      tr.innerHTML =
+        `<td class="num">${p.id}</td>` +
+        `<td><strong>${esc(p.nome)}</strong><br><span class="sub">${esc(p.squadra || '')} · ${esc(p.ruolo_mantra || '')}</span></td>` +
+        `<td class="num">${fmtNum(p.quotazione_attuale_m)}</td>` +
+        `<td class="num">${p.fvm_m ?? ''}</td>` +
+        `<td><select class="edit" data-field="fanta_team_id">${teamOptions(p.fanta_team_id)}</select></td>` +
+        `<td><input type="number" step="0.5" min="0" class="edit" data-field="costo_asta" value="${p.costo_asta ?? ''}"></td>` +
+        `<td><select class="edit" data-field="tipo_contratto">${contractOptions(p.tipo_contratto, CONTRATTI)}</select></td>` +
+        `<td><input type="number" step="1" class="edit" data-field="legge_balde" value="${p.legge_balde ?? ''}"></td>` +
+        `<td><input type="checkbox" class="edit" data-field="clausola" ${p.clausola ? 'checked' : ''}></td>` +
+        `<td><select class="edit" data-field="nuovo_contratto">${contractOptions(p.nuovo_contratto, NUOVI_CONTRATTI)}</select></td>` +
+        `<td><button class="btn btn-small btn-save" ${dirtyIds.has(p.id) ? '' : 'disabled'}>Salva</button></td>`;
+    }
     tbody.appendChild(tr);
   }
 }
@@ -414,6 +439,7 @@ function updateDirtyUI() {
 }
 
 function onRowInput(e) {
+  if (!isAdmin) return;
   const tr = e.target.closest('tr');
   if (!tr) return;
   const p = playersById.get(Number(tr.dataset.id));
@@ -431,6 +457,7 @@ function onRowInput(e) {
 }
 
 function onRowChange(e) {
+  if (!isAdmin) return;
   const tr = e.target.closest('tr');
   if (!tr) return;
   const p = playersById.get(Number(tr.dataset.id));
@@ -449,6 +476,7 @@ function onRowChange(e) {
 }
 
 async function onRowClick(e) {
+  if (!isAdmin) return;
   const btn = e.target.closest('.btn-save');
   if (!btn) return;
   const tr = btn.closest('tr');
@@ -464,6 +492,7 @@ async function onRowClick(e) {
 }
 
 async function saveAllDirty() {
+  if (!isAdmin) return;
   if (!dirtyIds.size) return;
   const ids = [...dirtyIds];
   const btn = $('#btn-save-all');
@@ -512,6 +541,7 @@ function updateStats() {
 
 /* ---------------- Fanta Squadre ---------------- */
 async function addTeam() {
+  if (!isAdmin) return;
   const input = $('#new-team-name');
   const nome = input.value.trim();
   if (!nome) { toast('Inserisci un nome per la squadra', 'error'); return; }
@@ -550,6 +580,7 @@ function renderTeams() {
 }
 
 async function onTeamAction(e) {
+  if (!isAdmin) return;
   const btn = e.target.closest('button');
   if (!btn) return;
   const id = Number(btn.dataset.id);
@@ -580,6 +611,7 @@ async function onTeamAction(e) {
 function saveAndConnect() {
   config.supabaseUrl = $('#cfg-url').value.trim().replace(/\/+$/, '');
   config.supabaseAnonKey = $('#cfg-key').value.trim();
+  config.adminEmail = $('#cfg-admin-email').value.trim();
   if (!config.supabaseUrl || !config.supabaseAnonKey) {
     toast('Compila URL e anon key.', 'error');
     return;
@@ -588,6 +620,7 @@ function saveAndConnect() {
   supabaseClient = null;
   setStatus('Connessione…', false);
   toast('Configurazione salvata', 'success');
+  initAuth();
   testConnection();
 }
 
@@ -599,11 +632,112 @@ async function testConnection() {
     setStatus('Connesso', true);
     await refreshTeams();
     await refreshPlayers();
-    toast('Connesso a Supabase', 'success');
   } catch (err) {
     setStatus('Errore di connessione', false);
     toast('Connessione fallita: ' + err.message, 'error');
   }
+}
+
+/* ---------------- Autenticazione admin ---------------- */
+function openLoginModal() {
+  $('#login-email').value = '';
+  $('#login-password').value = '';
+  hideLoginError();
+  $('#login-modal').hidden = false;
+  setTimeout(() => $('#login-email').focus(), 50);
+}
+
+function closeLoginModal() {
+  $('#login-modal').hidden = true;
+  hideLoginError();
+}
+
+function showLoginError(msg) {
+  const el = $('#login-error');
+  el.textContent = msg;
+  el.hidden = false;
+}
+
+function hideLoginError() { $('#login-error').hidden = true; }
+
+async function loginAdmin() {
+  const email = $('#login-email').value.trim();
+  const password = $('#login-password').value;
+  if (!email || !password) { showLoginError('Inserisci email e password.'); return; }
+  if (!(config.adminEmail || '').trim()) {
+    showLoginError('Email admin non configurata: impostala nella tab Supabase → Impostazioni.');
+    return;
+  }
+  const btn = $('#btn-login');
+  btn.disabled = true;
+  try {
+    const client = getClient();
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (!isAdminEmail(data.user.email)) {
+      await client.auth.signOut();
+      showLoginError('Questo account non è autorizzato come admin.');
+      return;
+    }
+    currentUser = data.user;
+    isAdmin = true;
+    closeLoginModal();
+    updateAuthUI();
+    toast('Accesso admin effettuato', 'success');
+    await refreshTeams();
+    await refreshPlayers();
+  } catch (err) {
+    showLoginError('Login fallito: ' + err.message);
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function logoutAdmin() {
+  try {
+    const client = getClient();
+    await client.auth.signOut();
+  } catch (e) { /* ignora */ }
+  currentUser = null;
+  isAdmin = false;
+  updateAuthUI();
+  toast('Disconnesso', 'info');
+}
+
+async function initAuth() {
+  try {
+    const client = getClient();
+    const { data: { session } } = await client.auth.getSession();
+    if (session && isAdminEmail(session.user.email)) {
+      currentUser = session.user;
+      isAdmin = true;
+    } else if (session) {
+      // Sessione presente ma non admin → rimuovila
+      await client.auth.signOut();
+    }
+  } catch (e) { /* non ancora configurato / offline */ }
+  updateAuthUI();
+}
+
+function updateAuthUI() {
+  // Topbar: bottone login oppure info admin + logout
+  $('#btn-login-open').hidden = isAdmin;
+  $('#admin-info').hidden = !isAdmin;
+  if (isAdmin && currentUser) {
+    $('#admin-email').textContent = '👤 ' + currentUser.email;
+  }
+
+  // Tab visibili: senza admin si vede solo "Giocatori"
+  $$('.tab-btn').forEach(btn => {
+    btn.hidden = !(isAdmin || btn.dataset.tab === 'players');
+  });
+  if (!isAdmin) switchTab('players');
+
+  // Solo admin: hint upload e salvataggio in blocco
+  $('#upload-hint').hidden = !isAdmin;
+  $('#btn-save-all').hidden = !isAdmin;
+  renderPlayers();
 }
 
 /* ---------------- Tabs ---------------- */
@@ -657,6 +791,14 @@ function bindEvents() {
 
   // Impostazioni
   $('#btn-save-config').addEventListener('click', saveAndConnect);
+
+  // Autenticazione admin
+  $('#btn-login-open').addEventListener('click', openLoginModal);
+  $('#btn-login-cancel').addEventListener('click', closeLoginModal);
+  $('#btn-login').addEventListener('click', loginAdmin);
+  $('#login-password').addEventListener('keydown', e => { if (e.key === 'Enter') loginAdmin(); });
+  $('#login-modal').addEventListener('click', e => { if (e.target === $('#login-modal')) closeLoginModal(); });
+  $('#btn-logout').addEventListener('click', logoutAdmin);
 }
 
 /* ---------------- Init ---------------- */
@@ -664,6 +806,8 @@ document.addEventListener('DOMContentLoaded', () => {
   bindEvents();
   $('#cfg-url').value = config.supabaseUrl || '';
   $('#cfg-key').value = config.supabaseAnonKey || '';
+  $('#cfg-admin-email').value = config.adminEmail || '';
+  initAuth();
   if (hasConfig()) testConnection();
 });
 

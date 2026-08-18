@@ -50,25 +50,50 @@ create index if not exists idx_players_fanta_team   on public.players (fanta_tea
 
 -- ------------------------------------------------------------
 -- 3) Row Level Security
---    ATTENZIONE: queste policy consentono a chiunque possegga
---    la anon key di leggere e modificare i dati. Va bene per
---    un'app client-only personale/di lega.
---    In produzione limita le policy all'utente autenticato
---    (es. using (auth.uid() is not null)) oppure usa il
---    service role lato server.
+--    LETTURA: chiunque (anche senza login) può vedere i giocatori.
+--    SCRITTURA: solo utenti AUTENTICATI (l'admin) possono
+--    inserire/aggiornare/eliminare. L'app si collega con la anon key
+--    e, dopo il login admin, Supabase Auth allega automaticamente il
+--    token dell'utente: auth.role() = 'authenticated' vale solo per l'admin.
+--
+--    Crea l'utente admin da:
+--      Supabase Dashboard → Authentication → Users → Add user
+--    (email + password, attiva anche "Auto confirm user").
+--
+--    Nota: lo script è idempotente (drop + create): puoi rieseguirlo
+--    anche se avevi già le policy precedenti della v1.
 -- ------------------------------------------------------------
 alter table public.players     enable row level security;
 alter table public.fanta_teams enable row level security;
 
-create policy "players_select_all"     on public.players     for select using (true);
-create policy "players_insert_all"     on public.players     for insert with check (true);
-create policy "players_update_all"     on public.players     for update using (true);
-create policy "players_delete_all"     on public.players     for delete using (true);
+-- Rimuove eventuali policy precedenti (anche quelle "open" della v1)
+drop policy if exists "players_select_all"     on public.players;
+drop policy if exists "players_insert_all"     on public.players;
+drop policy if exists "players_update_all"     on public.players;
+drop policy if exists "players_delete_all"     on public.players;
+drop policy if exists "fanta_teams_select_all" on public.fanta_teams;
+drop policy if exists "fanta_teams_insert_all" on public.fanta_teams;
+drop policy if exists "fanta_teams_update_all" on public.fanta_teams;
+drop policy if exists "fanta_teams_delete_all" on public.fanta_teams;
 
+-- Lettura pubblica (giocatori visibili a tutti)
+create policy "players_select_all" on public.players for select using (true);
 create policy "fanta_teams_select_all" on public.fanta_teams for select using (true);
-create policy "fanta_teams_insert_all" on public.fanta_teams for insert with check (true);
-create policy "fanta_teams_update_all" on public.fanta_teams for update using (true);
-create policy "fanta_teams_delete_all" on public.fanta_teams for delete using (true);
+
+-- Scrittura riservata agli utenti autenticati (admin)
+create policy "players_insert_admin" on public.players
+  for insert with check (auth.role() = 'authenticated');
+create policy "players_update_admin" on public.players
+  for update using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "players_delete_admin" on public.players
+  for delete using (auth.role() = 'authenticated');
+
+create policy "fanta_teams_insert_admin" on public.fanta_teams
+  for insert with check (auth.role() = 'authenticated');
+create policy "fanta_teams_update_admin" on public.fanta_teams
+  for update using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "fanta_teams_delete_admin" on public.fanta_teams
+  for delete using (auth.role() = 'authenticated');
 
 -- ------------------------------------------------------------
 -- 4) Aggiornamento automatico di updated_at
