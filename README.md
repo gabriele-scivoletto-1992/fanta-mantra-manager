@@ -11,6 +11,7 @@ Supabase e gestisci aste, contratti, clausole e fanta squadre.
 | `index.html`  | Struttura della pagina (3 tab: Giocatori, Fanta Squadre, Supabase) |
 | `styles.css`  | Stile dell'app                                                      |
 | `app.js`      | Logica: parsing xlsx, upsert, gestione dati manuali, filtri         |
+| `vendor/`     | Librerie JS vendicate localmente (Supabase JS + SheetJS), con fallback CDN |
 
 ## Setup
 
@@ -18,9 +19,10 @@ Supabase e gestisci aste, contratti, clausole e fanta squadre.
 2. Apri **SQL Editor** → *New query* → incolla il contenuto di `schema.sql` → **Run**.
    Crea le tabelle `fanta_teams` e `players`, le policy RLS, il trigger `updated_at`
    e (opzionale) la funzione `upsert_players`.
-3. Copia i file `index.html`, `styles.css`, `app.js` in una cartella e aprilo nel browser
-   (basta il doppio click, oppure servi la cartella con `python3 -m http.server`).
-   ⚠️ Le librerie (Supabase JS e SheetJS) vengono caricate da CDN: serve internet.
+3. Copia i file `index.html`, `styles.css`, `app.js` **e la cartella `vendor/`**
+   in una cartella e aprilo nel browser (basta il doppio click, oppure servi la
+   cartella con `python3 -m http.server`). Le librerie JS sono vendicate in
+   `vendor/`: se il file locale manca, l'app ripiega sul CDN (serve internet).
 4. Le credenziali Supabase sono già configurate **staticamente** in `index.html`
    (`window.FANTA_CONFIG`): l'app parte già connessa al progetto, senza dover
    inserire nulla.
@@ -80,6 +82,25 @@ Se il login fallisce, controlla:
   la conferma) oppure crealo con *Auto confirm user* attivo.
 - **Provider Email attivo**: Authentication → Providers → Email → enabled.
 - L'email inserita coincide esattamente con l'*Email admin* nelle impostazioni.
+
+## Accesso dal telefono
+
+Per usare l'app dal telefono (es. iPhone/Chrome):
+
+1. **Servi la cartella sulla rete locale** (computer e telefono sulla stessa Wi-Fi):
+   ```bash
+   python3 -m http.server 8000 --bind 0.0.0.0
+   ```
+   Poi apri sul telefono `http://<IP-del-computer>:8000` (trovi l'IP con
+   `ipconfig`/`ifconfig`/`ip a`).
+   - Su iPhone: se richiesto, **consenti l'accesso alla rete locale**
+     (Impostazioni → Privacy → Rete locale) e consenti la porta nel firewall.
+2. **Oppure pubblica i file su un host statico** (Netlify Drop, GitHub Pages,
+   Vercel…) e apri l'URL https dal telefono: è il metodo più affidabile.
+
+Se la pagina si apre ma dice *"Non connesso"*, controlla il messaggio nella tab
+**Supabase → 🔌 Connessione**: indica la causa esatta (CDN bloccato, rete,
+CORS…). Le librerie in `vendor/` evitano già i problemi di CDN bloccati dal telefono.
 
 ## Credenziali statiche
 

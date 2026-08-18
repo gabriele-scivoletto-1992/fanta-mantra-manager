@@ -191,8 +191,15 @@
 
   <div id="toasts"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Librerie vendicate localmente in /vendor: funzionano anche se i CDN
+       sono lenti o bloccati (es. rete del telefono). Se il file locale manca,
+       si ripiega automaticamente sul CDN. -->
+  <script src="vendor/supabase.min.js"></script>
+  <script>if (typeof window.supabase === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"><\/script>');</script>
+
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script>if (typeof XLSX === 'undefined') document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>');</script>
+
   <script>
     // Credenziali statiche: l'app parte sempre già configurata.
     // (Non esporre mai qui la service role key: solo anon key.)
