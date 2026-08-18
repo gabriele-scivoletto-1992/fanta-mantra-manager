@@ -386,7 +386,7 @@ function renderPlayers() {
   const tbody = $('#players-body');
   tbody.innerHTML = '';
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="11" class="empty">Nessun giocatore trovato.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="13" class="empty">Nessun giocatore trovato.</td></tr>';
     return;
   }
   for (const p of list) {
@@ -397,7 +397,9 @@ function renderPlayers() {
       const team = teams.find(t => t.id === p.fanta_team_id);
       tr.innerHTML =
         `<td class="num">${p.id}</td>` +
-        `<td><strong>${esc(p.nome)}</strong><br><span class="sub">${esc(p.squadra || '')} · ${esc(p.ruolo_mantra || '')}</span></td>` +
+        `<td><strong>${esc(p.nome)}</strong></td>` +
+        `<td>${esc(p.squadra || '—')}</td>` +
+        `<td>${esc(p.ruolo_mantra || '—')}</td>` +
         `<td class="num">${fmtNum(p.quotazione_attuale_m)}</td>` +
         `<td class="num">${p.fvm_m ?? ''}</td>` +
         `<td>${esc(team ? team.nome : '—')}</td>` +
@@ -410,7 +412,9 @@ function renderPlayers() {
     } else {
       tr.innerHTML =
         `<td class="num">${p.id}</td>` +
-        `<td><strong>${esc(p.nome)}</strong><br><span class="sub">${esc(p.squadra || '')} · ${esc(p.ruolo_mantra || '')}</span></td>` +
+        `<td><strong>${esc(p.nome)}</strong></td>` +
+        `<td>${esc(p.squadra || '—')}</td>` +
+        `<td>${esc(p.ruolo_mantra || '—')}</td>` +
         `<td class="num">${fmtNum(p.quotazione_attuale_m)}</td>` +
         `<td class="num">${p.fvm_m ?? ''}</td>` +
         `<td><select class="edit" data-field="fanta_team_id">${teamOptions(p.fanta_team_id)}</select></td>` +
