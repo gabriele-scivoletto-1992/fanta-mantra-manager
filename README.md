@@ -21,8 +21,12 @@ Supabase e gestisci aste, contratti, clausole e fanta squadre.
 3. Copia i file `index.html`, `styles.css`, `app.js` in una cartella e aprilo nel browser
    (basta il doppio click, oppure servi la cartella con `python3 -m http.server`).
    ⚠️ Le librerie (Supabase JS e SheetJS) vengono caricate da CDN: serve internet.
-4. Vai su **Supabase**, incolla **Supabase URL** e **anon key**
-   (Dashboard → Settings → API) e premi *Salva e connetti*.
+4. Le credenziali Supabase sono già configurate **staticamente** in `index.html`
+   (`window.FANTA_CONFIG`): l'app parte già connessa al progetto, senza dover
+   inserire nulla.
+5. Imposta l'**Email admin** (tab Supabase → Impostazioni): è l'unico account che
+   può accedere alla gestione. Se la lasci vuota, il **primo accesso** imposta
+   automaticamente l'admin.
 
 ## Uso
 
@@ -77,19 +81,25 @@ Se il login fallisce, controlla:
 - **Provider Email attivo**: Authentication → Providers → Email → enabled.
 - L'email inserita coincide esattamente con l'*Email admin* nelle impostazioni.
 
-## Configurazione statica (opzionale)
+## Credenziali statiche
 
-Se preferisci non usare localStorage, definisci prima di `app.js`:
+Le credenziali Supabase sono definite direttamente in `index.html`, prima di
+`app.js`, e sono sempre attive all'avvio (hanno la precedenza su qualunque
+configurazione salvata in precedenza):
 
 ```html
 <script>
   window.FANTA_CONFIG = {
     supabaseUrl: 'https://xxxx.supabase.co',
     supabaseAnonKey: 'eyJ...',
-    adminEmail: 'admin@example.com'
+    adminEmail: 'admin@example.com'   // opzionale: impostabile anche dall'app
   };
 </script>
 ```
+
+L'**email admin** può essere cambiata anche dall'app (tab Supabase → Impostazioni).
+Se non è impostata, il **primo accesso** la imposta automaticamente.
+⚠️ In `FANTA_CONFIG` va solo la **anon key**, mai la service role key.
 
 ## Sicurezza
 

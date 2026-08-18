@@ -18,6 +18,10 @@ let config = { ...HARDCODED };
 try {
   const stored = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
   config = { ...HARDCODED, ...stored };
+  // Le credenziali statiche (FANTA_CONFIG in index.html) hanno sempre la
+  // precedenza: l'app parte sempre già configurata.
+  if (HARDCODED.supabaseUrl) config.supabaseUrl = HARDCODED.supabaseUrl;
+  if (HARDCODED.supabaseAnonKey) config.supabaseAnonKey = HARDCODED.supabaseAnonKey;
 } catch (e) { /* ignora localStorage corrotto */ }
 
 let supabaseClient = null;   // istanza del client Supabase (evita il nome globale "supabase")
@@ -612,20 +616,15 @@ async function onTeamAction(e) {
 }
 
 /* ---------------- Impostazioni ---------------- */
-function saveAndConnect() {
-  config.supabaseUrl = $('#cfg-url').value.trim().replace(/\/+$/, '');
-  config.supabaseAnonKey = $('#cfg-key').value.trim();
+function saveAdminEmail() {
   config.adminEmail = $('#cfg-admin-email').value.trim();
-  if (!config.supabaseUrl || !config.supabaseAnonKey) {
-    toast('Compila URL e anon key.', 'error');
+  if (!config.adminEmail) {
+    toast("Inserisci un'email admin.", 'error');
     return;
   }
   saveConfig();
-  supabaseClient = null;
-  setStatus('Connessione…', false);
-  toast('Configurazione salvata', 'success');
+  toast('Email admin salvata', 'success');
   initAuth();
-  testConnection();
 }
 
 async function testConnection() {
@@ -811,7 +810,7 @@ function bindEvents() {
   $('#teams-body').addEventListener('click', onTeamAction);
 
   // Impostazioni
-  $('#btn-save-config').addEventListener('click', saveAndConnect);
+  $('#btn-save-admin-email').addEventListener('click', saveAdminEmail);
 
   // Autenticazione admin
   $('#btn-login-open').addEventListener('click', openLoginModal);
@@ -825,8 +824,6 @@ function bindEvents() {
 /* ---------------- Init ---------------- */
 document.addEventListener('DOMContentLoaded', () => {
   bindEvents();
-  $('#cfg-url').value = config.supabaseUrl || '';
-  $('#cfg-key').value = config.supabaseAnonKey || '';
   $('#cfg-admin-email').value = config.adminEmail || '';
   initAuth();
   if (hasConfig()) testConnection();

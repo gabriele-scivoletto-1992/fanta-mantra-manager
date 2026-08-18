@@ -149,31 +149,18 @@
       </div>
 
       <div class="card">
-        <h2>⚙️ Impostazioni Supabase</h2>
+        <h2>⚙️ Impostazioni</h2>
         <p class="muted">
-          Inserisci URL del progetto e chiave <code>anon</code>
-          (Supabase Dashboard → Settings → API). Vengono salvate solo nel browser (localStorage).
+          La connessione a Supabase è configurata automaticamente all'avvio
+          (credenziali statiche in <code>index.html</code>). Qui si gestisce
+          solo l'email admin.
         </p>
-        <label class="field">Supabase URL
-          <input type="url" id="cfg-url" placeholder="https://pgdbsfzdpompxnimjwsh.supabase.co">
-        </label>
-        <label class="field">Anon key
-          <input type="text" id="cfg-key" placeholder="sb_publishable_…">
-        </label>
         <label class="field">Email admin (solo questo account può accedere alla gestione)
           <input type="email" id="cfg-admin-email" placeholder="admin@example.com">
         </label>
         <div class="actions">
-          <button id="btn-save-config" class="btn primary">Salva e connetti</button>
+          <button id="btn-save-admin-email" class="btn primary">Salva email admin</button>
         </div>
-
-        <h3>Setup rapido</h3>
-        <ol class="muted">
-          <li>Crea un progetto su <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a></li>
-          <li>Apri <strong>SQL Editor</strong> ed esegui il contenuto di <code>schema.sql</code></li>
-          <li>Incolla qui URL e anon key (Settings → API) e premi <em>Salva e connetti</em></li>
-          <li>Carica il file <code>.xlsx</code> del listone qui sopra e premi <em>Carica in Supabase</em></li>
-        </ol>
       </div>
     </section>
 
@@ -201,6 +188,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    // Credenziali statiche: l'app parte sempre già configurata.
+    // (Non esporre mai qui la service role key: solo anon key.)
+    window.FANTA_CONFIG = {
+      supabaseUrl: 'https://pgdbsfzdpompxnimjwsh.supabase.co',
+      supabaseAnonKey: 'sb_publishable_CgMFefzIZ7T_R4jMzZqOkQ_x5WQ8LqX'
+    };
+  </script>
   <script src="app.js"></script>
 </body>
 </html>
