@@ -132,6 +132,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px 24px 60px; }
 .card h2 { font-size: 16px; margin-bottom: 8px; }
 .card h3 { font-size: 14px; margin: 18px 0 8px; color: var(--muted); }
 
+.card.hint { padding: 10px 16px; margin-bottom: 18px; }
+.card.hint p { margin: 0; }
+
 .muted { color: var(--muted); font-size: 13px; }
 .muted ol { padding-left: 18px; margin-top: 6px; }
 .muted li { margin-bottom: 4px; }
