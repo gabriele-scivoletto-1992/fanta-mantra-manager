@@ -31,6 +31,9 @@ Supabase e gestisci aste, contratti, clausole e fanta squadre.
 - Viene mostrata un'anteprima con le righe lette; poi premi **Carica in Supabase (upsert)**.
 - Le colonne elaborate: `Id`, `R`, `RM`, `Nome`, `Squadra`, `Qt.A M`, `Qt.I M`,
   `Diff.M`, `FVM M` (il parser è tollerante a spazi/maiuscole).
+- Il parser usa il foglio **`Tutti`** se presente (altrimenti il primo foglio) e
+  **cerca automaticamente la riga di intestazione**: il listone ufficiale ha una
+  riga di titolo ("Quotazioni Fantacalcio Stagione …") sopra le intestazioni.
 - **Upsert su `Id`**: se un giocatore esiste già, le colonne del listone vengono
   aggiornate; le informazioni manuali (fanta squadra, costo asta, contratti…)
   **non vengono sovrascritte**.

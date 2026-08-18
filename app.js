@@ -25,6 +25,7 @@ let teams = [];                  // [{ id, nome }]
 let playersById = new Map();     // id -> giocatore (stato editabile)
 let dirtyIds = new Set();        // id con modifiche non salvate
 let parsedRows = null;           // righe lette dal file xlsx
+let parsedSheetName = null;      // nome del foglio da cui sono state lette
 
 const CONTRATTI = ['2ANNI', 'U21', '3ANNI', 'ESTERO', 'ACQ'];
 const NUOVI_CONTRATTI = [...CONTRATTI, 'NOCONF'];
@@ -130,41 +131,67 @@ function parseWorkbook(data) {
     throw new Error('Libreria SheetJS non caricata (controlla la connessione).');
   }
   const wb = XLSX.read(data, { type: 'array' });
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  const json = XLSX.utils.sheet_to_json(ws, { defval: null });
-  if (!json.length) throw new Error('Il file non contiene righe.');
 
-  const headers = Object.keys(json[0]);
-  const found = {};
-  for (const [field, names] of Object.entries(COLUMN_MAP)) {
-    const h = headers.find(h => names.some(n => normalizeHeader(n) === normalizeHeader(h)));
-    found[field] = h || null;
+  // Usa il foglio "Tutti" se presente, altrimenti il primo foglio.
+  let sheetName = wb.SheetNames[0];
+  const tutti = wb.SheetNames.find(n => normalizeHeader(n) === 'tutti');
+  if (tutti) sheetName = tutti;
+
+  // header:1 → righe grezze (array di array). Il listone ha una riga di
+  // titolo sopra l'intestazione, quindi la riga intestazione va cercata.
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null });
+  if (!rows.length) throw new Error(`Il foglio "${sheetName}" è vuoto.`);
+
+  // Trova la riga che matcha più colonne note (nel listone ufficiale è la 2ª).
+  let headerIdx = -1;
+  let bestScore = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i] || [];
+    let score = 0;
+    for (const names of Object.values(COLUMN_MAP)) {
+      if (row.some(cell => names.some(n => normalizeHeader(n) === normalizeHeader(cell)))) score++;
+    }
+    if (score > bestScore) { bestScore = score; headerIdx = i; }
   }
-  const missing = Object.entries(found)
-    .filter(([, h]) => !h)
+  if (headerIdx < 0 || bestScore < 3) {
+    throw new Error(`Impossibile trovare la riga di intestazione nel foglio "${sheetName}".`);
+  }
+
+  const headerRow = rows[headerIdx];
+  const col = {};
+  for (const [field, names] of Object.entries(COLUMN_MAP)) {
+    const idx = headerRow.findIndex(cell => names.some(n => normalizeHeader(n) === normalizeHeader(cell)));
+    col[field] = idx >= 0 ? idx : null;
+  }
+  const missing = Object.entries(col)
+    .filter(([, i]) => i === null)
     .map(([f]) => COLUMN_MAP[f][0]);
   if (missing.length) {
     throw new Error('Colonne non trovate nel file: ' + missing.join(', '));
   }
 
-  const rows = [];
-  for (const r of json) {
-    const id = parseInt(r[found.id], 10);
-    const nome = clean(r[found.nome]);
+  const get = (row, field) => (row && row[col[field]] !== undefined ? row[col[field]] : null);
+
+  const out = [];
+  for (let i = headerIdx + 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || !r.length) continue;
+    const id = parseInt(get(r, 'id'), 10);
+    const nome = clean(get(r, 'nome'));
     if (!id || !nome) continue;
-    rows.push({
+    out.push({
       id,
-      ruolo: clean(r[found.ruolo]),
-      ruolo_mantra: clean(r[found.ruolo_mantra]),
+      ruolo: clean(get(r, 'ruolo')),
+      ruolo_mantra: clean(get(r, 'ruolo_mantra')),
       nome,
-      squadra: clean(r[found.squadra]),
-      quotazione_attuale_m: toNumber(r[found.quotazione_attuale_m]),
-      quotazione_iniziale_m: toNumber(r[found.quotazione_iniziale_m]),
-      differenza_m: toNumber(r[found.differenza_m]),
-      fvm_m: toInt(r[found.fvm_m]),
+      squadra: clean(get(r, 'squadra')),
+      quotazione_attuale_m: toNumber(get(r, 'quotazione_attuale_m')),
+      quotazione_iniziale_m: toNumber(get(r, 'quotazione_iniziale_m')),
+      differenza_m: toNumber(get(r, 'differenza_m')),
+      fvm_m: toInt(get(r, 'fvm_m')),
     });
   }
-  return rows;
+  return { rows: out, sheetName };
 }
 
 /* ---------------- Upload xlsx ---------------- */
@@ -177,11 +204,14 @@ function handleFile(file) {
   const reader = new FileReader();
   reader.onload = e => {
     try {
-      parsedRows = parseWorkbook(new Uint8Array(e.target.result));
+      const parsed = parseWorkbook(new Uint8Array(e.target.result));
+      parsedRows = parsed.rows;
+      parsedSheetName = parsed.sheetName;
       showPreview(parsedRows);
-      toast(`Letto ${parsedRows.length} giocatori da "${file.name}"`, 'success');
+      toast(`Letto ${parsedRows.length} giocatori da "${file.name}" (foglio "${parsedSheetName}")`, 'success');
     } catch (err) {
       parsedRows = null;
+      parsedSheetName = null;
       toast('Errore durante la lettura: ' + err.message, 'error');
       console.error(err);
     }
@@ -192,6 +222,7 @@ function handleFile(file) {
 
 function showPreview(rows) {
   $('#preview-count').textContent = rows.length;
+  $('#preview-sheet').textContent = parsedSheetName ? ` — foglio "${parsedSheetName}"` : '';
   const tbody = $('#preview-body');
   tbody.innerHTML = '';
   for (const r of rows.slice(0, 10)) {
