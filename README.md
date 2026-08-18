@@ -41,7 +41,7 @@ Supabase e gestisci aste, contratti, clausole e fanta squadre.
 ### Dati manuali (per giocatore)
 Dalla tabella **Giocatori** puoi impostare:
 - **Fanta squadra** (dropdown, popolato dalla tab *Fanta Squadre*)
-- **Costo asta** (€, pagato all'asta)
+- **Costo asta** (numero, pagato all'asta)
 - **Contratto**: `2ANNI`, `U21`, `3ANNI`, `ESTERO`, `ACQ`
 - **Legge Balde** (numero)
 - **Clausola** (sì/no)

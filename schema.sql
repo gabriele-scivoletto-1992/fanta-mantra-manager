@@ -34,7 +34,7 @@ create table if not exists public.players (
 
   -- ---- Info gestite manualmente dall'app ----
   fanta_team_id         bigint references public.fanta_teams(id) on delete set null,
-  costo_asta            numeric(8,2),               -- prezzo pagato all'asta (€)
+  costo_asta            numeric(8,2),               -- prezzo pagato all'asta (numero, non €)
   tipo_contratto        text check (tipo_contratto in ('2ANNI','U21','3ANNI','ESTERO','ACQ')),
   legge_balde           integer,
   clausola              boolean not null default false,

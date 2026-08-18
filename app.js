@@ -540,7 +540,7 @@ function updateStats() {
   $('#stat-players').textContent = list.length;
   $('#stat-with-team').textContent = withTeam.length;
   $('#stat-without-team').textContent = list.length - withTeam.length;
-  $('#stat-asta').textContent = totalAsta.toLocaleString('it-IT') + ' €';
+  $('#stat-asta').textContent = totalAsta.toLocaleString('it-IT');
 }
 
 /* ---------------- Fanta Squadre ---------------- */
