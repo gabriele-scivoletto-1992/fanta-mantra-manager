@@ -668,16 +668,28 @@ async function loginAdmin() {
   const email = $('#login-email').value.trim();
   const password = $('#login-password').value;
   if (!email || !password) { showLoginError('Inserisci email e password.'); return; }
-  if (!(config.adminEmail || '').trim()) {
-    showLoginError('Email admin non configurata: impostala nella tab Supabase → Impostazioni.');
-    return;
-  }
   const btn = $('#btn-login');
   btn.disabled = true;
   try {
     const client = getClient();
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
+
+    // Primo accesso: se l'email admin non è ancora configurata, il primo
+    // account autenticato con successo diventa l'admin (e viene salvato).
+    if (!(config.adminEmail || '').trim()) {
+      config.adminEmail = data.user.email;
+      saveConfig();
+      currentUser = data.user;
+      isAdmin = true;
+      closeLoginModal();
+      updateAuthUI();
+      toast(`Primo accesso: "${data.user.email}" impostato come admin`, 'success');
+      await refreshTeams();
+      await refreshPlayers();
+      return;
+    }
+
     if (!isAdminEmail(data.user.email)) {
       await client.auth.signOut();
       showLoginError('Questo account non è autorizzato come admin.');
@@ -732,9 +744,14 @@ function updateAuthUI() {
     $('#admin-email').textContent = '👤 ' + currentUser.email;
   }
 
-  // Tab visibili: senza admin si vede solo "Giocatori"
+  // Tab visibili: senza admin solo "Giocatori". Eccezione: finché Supabase
+  // non è configurata, resta visibile la tab "Supabase" per il setup iniziale.
+  const needSetup = !hasConfig();
   $$('.tab-btn').forEach(btn => {
-    btn.hidden = !(isAdmin || btn.dataset.tab === 'players');
+    const visible = isAdmin ||
+      btn.dataset.tab === 'players' ||
+      (needSetup && btn.dataset.tab === 'supabase');
+    btn.hidden = !visible;
   });
   if (!isAdmin) switchTab('players');
 

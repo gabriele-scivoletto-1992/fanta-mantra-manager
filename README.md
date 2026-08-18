@@ -60,15 +60,22 @@ cancella i giocatori: restano senza fanta squadra (`on delete set null`).
 Senza login si vede **solo la tab Giocatori** (in sola lettura). Per gestire
 listone, fanta squadre e dati serve l'accesso come **admin**:
 
-1. Crea l'utente admin in Supabase:
+1. Crea l'utente in Supabase:
    Dashboard → **Authentication** → **Users** → **Add user**
    (email + password, attiva *Auto confirm user*).
-2. Nella tab **Supabase** imposta l'**Email admin**: solo quell'account potrà
-   accedere. Premi *Salva e connetti*.
-3. In alto a destra premi **🔐 Admin** e inserisci email/password dell'admin.
+2. Apri l'app e in alto a destra premi **🔐 Admin** → inserisci le stesse
+   email e password.
+3. **Primo accesso**: se l'*Email admin* non è ancora impostata, il primo
+   account che accede diventa automaticamente l'admin (la sua email viene
+   salvata nelle impostazioni). Da quel momento **solo quell'email** può
+   accedere alla gestione.
 
-Dopo il login vedrai tutte le tab (Giocatori, Fanta Squadre, Supabase) e i campi
-modificabili; con **Esci** torni alla modalità sola lettura.
+Se il login fallisce, controlla:
+- **Email confermata**: se in Supabase è attiva *Confirm email*, l'utente deve
+  aver confermato l'email (Dashboard → Authentication → Users → invia di nuovo
+  la conferma) oppure crealo con *Auto confirm user* attivo.
+- **Provider Email attivo**: Authentication → Providers → Email → enabled.
+- L'email inserita coincide esattamente con l'*Email admin* nelle impostazioni.
 
 ## Configurazione statica (opzionale)
 
