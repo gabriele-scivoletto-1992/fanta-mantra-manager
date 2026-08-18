@@ -1,3 +1,4 @@
+(function () {
 'use strict';
 
 /* =====================================================================
@@ -5,6 +6,8 @@
    Richiede, caricati via CDN in index.html:
      - @supabase/supabase-js v2  (global: window.supabase)
      - SheetJS / xlsx            (global: window.XLSX)
+   L'intero codice vive in una IIFE: nessuna variabile globale propria,
+   così non collide con i global esposti dalle librerie CDN.
    ===================================================================== */
 
 /* ---------------- Config ---------------- */
@@ -17,7 +20,7 @@ try {
   config = { ...HARDCODED, ...stored };
 } catch (e) { /* ignora localStorage corrotto */ }
 
-let supabase = null;
+let supabaseClient = null;   // istanza del client Supabase (evita il nome globale "supabase")
 let teams = [];                  // [{ id, nome }]
 let playersById = new Map();     // id -> giocatore (stato editabile)
 let dirtyIds = new Set();        // id con modifiche non salvate
@@ -73,10 +76,10 @@ function getClient() {
   if (!hasConfig()) {
     throw new Error('Configura prima URL e anon key nella tab Impostazioni.');
   }
-  if (!supabase) {
-    supabase = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+  if (!supabaseClient) {
+    supabaseClient = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
   }
-  return supabase;
+  return supabaseClient;
 }
 
 /* ---------------- Mappatura colonne xlsx ---------------- */
@@ -551,7 +554,7 @@ function saveAndConnect() {
     return;
   }
   saveConfig();
-  supabase = null;
+  supabaseClient = null;
   setStatus('Connessione…', false);
   toast('Configurazione salvata', 'success');
   testConnection();
@@ -632,3 +635,5 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#cfg-key').value = config.supabaseAnonKey || '';
   if (hasConfig()) testConnection();
 });
+
+})();
