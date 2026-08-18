@@ -23,57 +23,18 @@
   </header>
 
   <nav class="tabs">
-    <button class="tab-btn active" data-tab="listone">📥 Listone</button>
-    <button class="tab-btn" data-tab="players">Giocatori</button>
+    <button class="tab-btn active" data-tab="players">Giocatori</button>
     <button class="tab-btn" data-tab="teams">Fanta Squadre</button>
-    <button class="tab-btn" data-tab="settings">Impostazioni</button>
+    <button class="tab-btn" data-tab="supabase">Supabase</button>
   </nav>
 
   <main>
 
-    <!-- ==================== LISTONE ==================== -->
-    <section id="tab-listone" class="tab active">
-
-      <div class="card">
-        <h2>📥 Carica listone (XLSX)</h2>
-        <p class="muted">
-          Carica il file del listone: i giocatori vengono <strong>inseriti o aggiornati</strong>
-          (upsert sulla colonna <code>Id</code>). Le informazioni manuali
-          (fanta squadra, costo asta, contratti…) <strong>non vengono toccate</strong>.
-        </p>
-        <div id="dropzone" class="dropzone">
-          <p class="dz-main">Trascina qui il file <strong>.xlsx</strong></p>
-          <p class="muted">oppure <label class="link" for="file-input">sfoglia i file</label></p>
-          <input type="file" id="file-input" accept=".xlsx,.xls" hidden>
-        </div>
-        <div id="upload-status" class="muted upload-status"></div>
-
-        <div id="preview" class="preview" hidden>
-          <h3>Anteprima — <span id="preview-count">0</span> righe lette <span id="preview-sheet" class="muted"></span></h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Id</th><th>RM</th><th>Nome</th><th>Squadra</th>
-                  <th class="num">Qt.A M</th><th class="num">Qt.I M</th>
-                  <th class="num">Diff.M</th><th class="num">FVM M</th>
-                </tr>
-              </thead>
-              <tbody id="preview-body"></tbody>
-            </table>
-          </div>
-          <div class="actions">
-            <button id="btn-upload" class="btn primary">Carica in Supabase (upsert)</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- ==================== GIOCATORI ==================== -->
-    <section id="tab-players" class="tab">
+    <section id="tab-players" class="tab active">
 
       <div class="card hint">
-        <p class="muted">📥 Per caricare o aggiornare il listone (file <code>.xlsx</code>) usa la tab <strong>Listone</strong>.</p>
+        <p class="muted">📥 Per caricare o aggiornare il listone (file <code>.xlsx</code>) usa la tab <strong>Supabase</strong>.</p>
       </div>
 
       <div class="card">
@@ -139,8 +100,43 @@
       </div>
     </section>
 
-    <!-- ==================== IMPOSTAZIONI ==================== -->
-    <section id="tab-settings" class="tab">
+    <!-- ==================== SUPABASE (listone + connessione) ==================== -->
+    <section id="tab-supabase" class="tab">
+
+      <div class="card">
+        <h2>📥 Carica listone (XLSX)</h2>
+        <p class="muted">
+          Carica il file del listone: i giocatori vengono <strong>inseriti o aggiornati</strong>
+          (upsert sulla colonna <code>Id</code>). Le informazioni manuali
+          (fanta squadra, costo asta, contratti…) <strong>non vengono toccate</strong>.
+        </p>
+        <div id="dropzone" class="dropzone">
+          <p class="dz-main">Trascina qui il file <strong>.xlsx</strong></p>
+          <p class="muted">oppure <label class="link" for="file-input">sfoglia i file</label></p>
+          <input type="file" id="file-input" accept=".xlsx,.xls" hidden>
+        </div>
+        <div id="upload-status" class="muted upload-status"></div>
+
+        <div id="preview" class="preview" hidden>
+          <h3>Anteprima — <span id="preview-count">0</span> righe lette <span id="preview-sheet" class="muted"></span></h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Id</th><th>RM</th><th>Nome</th><th>Squadra</th>
+                  <th class="num">Qt.A M</th><th class="num">Qt.I M</th>
+                  <th class="num">Diff.M</th><th class="num">FVM M</th>
+                </tr>
+              </thead>
+              <tbody id="preview-body"></tbody>
+            </table>
+          </div>
+          <div class="actions">
+            <button id="btn-upload" class="btn primary">Carica in Supabase (upsert)</button>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <h2>⚙️ Impostazioni Supabase</h2>
         <p class="muted">
@@ -162,7 +158,7 @@
           <li>Crea un progetto su <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a></li>
           <li>Apri <strong>SQL Editor</strong> ed esegui il contenuto di <code>schema.sql</code></li>
           <li>Incolla qui URL e anon key (Settings → API) e premi <em>Salva e connetti</em></li>
-          <li>Vai su <strong>Listone</strong>, carica il file <code>.xlsx</code> del listone e premi <em>Carica in Supabase</em></li>
+          <li>Carica il file <code>.xlsx</code> del listone qui sopra e premi <em>Carica in Supabase</em></li>
         </ol>
       </div>
     </section>

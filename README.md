@@ -8,7 +8,7 @@ Supabase e gestisci aste, contratti, clausole e fanta squadre.
 | File          | Descrizione                                                        |
 | ------------- | ------------------------------------------------------------------ |
 | `schema.sql`  | Script SQL da eseguire nel SQL Editor di Supabase (crea tabelle, RLS, trigger, RPC) |
-| `index.html`  | Struttura della pagina (3 tab: Giocatori, Fanta Squadre, Impostazioni) |
+| `index.html`  | Struttura della pagina (3 tab: Giocatori, Fanta Squadre, Supabase) |
 | `styles.css`  | Stile dell'app                                                      |
 | `app.js`      | Logica: parsing xlsx, upsert, gestione dati manuali, filtri         |
 
@@ -21,13 +21,13 @@ Supabase e gestisci aste, contratti, clausole e fanta squadre.
 3. Copia i file `index.html`, `styles.css`, `app.js` in una cartella e aprilo nel browser
    (basta il doppio click, oppure servi la cartella con `python3 -m http.server`).
    ⚠️ Le librerie (Supabase JS e SheetJS) vengono caricate da CDN: serve internet.
-4. Vai su **Impostazioni**, incolla **Supabase URL** e **anon key**
+4. Vai su **Supabase**, incolla **Supabase URL** e **anon key**
    (Dashboard → Settings → API) e premi *Salva e connetti*.
 
 ## Uso
 
 ### Upload del listone
-- Vai su **Giocatori** → trascina il file `.xlsx` nell'area di upload (o sfoglia).
+- Vai su **Supabase** → trascina il file `.xlsx` nell'area di upload (o sfoglia).
 - Viene mostrata un'anteprima con le righe lette; poi premi **Carica in Supabase (upsert)**.
 - Le colonne elaborate: `Id`, `R`, `RM`, `Nome`, `Squadra`, `Qt.A M`, `Qt.I M`,
   `Diff.M`, `FVM M` (il parser è tollerante a spazi/maiuscole).
