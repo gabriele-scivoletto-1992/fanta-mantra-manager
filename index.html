@@ -33,8 +33,8 @@
 
   <nav class="tabs">
     <button class="tab-btn active" data-tab="players">Giocatori</button>
-    <button class="tab-btn" data-tab="teams">Fanta Squadre</button>
-    <button class="tab-btn" data-tab="supabase">Supabase</button>
+    <button class="tab-btn" data-tab="teams" hidden>Fanta Squadre</button>
+    <button class="tab-btn" data-tab="supabase" hidden>Supabase</button>
   </nav>
 
   <main>
@@ -42,7 +42,7 @@
     <!-- ==================== GIOCATORI ==================== -->
     <section id="tab-players" class="tab active">
 
-      <div class="card hint" id="upload-hint">
+      <div class="card hint" id="upload-hint" hidden>
         <p class="muted">📥 Per caricare o aggiornare il listone (file <code>.xlsx</code>) usa la tab <strong>Supabase</strong>.</p>
       </div>
 
@@ -67,7 +67,7 @@
             <option>2ANNI</option><option>U21</option><option>3ANNI</option><option>ESTERO</option><option>ACQ</option>
           </select>
           <label class="checkbox"><input type="checkbox" id="filter-senza-team"> Solo liberi</label>
-          <button id="btn-save-all" class="btn primary" disabled>Salva modifiche (0)</button>
+          <button id="btn-save-all" class="btn primary" disabled hidden>Salva modifiche (0)</button>
         </div>
         <div class="table-wrap">
           <table class="players">
