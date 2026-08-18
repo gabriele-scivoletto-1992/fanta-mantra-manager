@@ -114,6 +114,11 @@
     <!-- ==================== SUPABASE (listone + connessione) ==================== -->
     <section id="tab-supabase" class="tab">
 
+      <div class="card" id="conn-info-card">
+        <h2>🔌 Connessione</h2>
+        <p class="muted" id="conn-info-text">Verifica della connessione…</p>
+      </div>
+
       <div class="card">
         <h2>📥 Carica listone (XLSX)</h2>
         <p class="muted">
@@ -186,7 +191,7 @@
 
   <div id="toasts"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
     // Credenziali statiche: l'app parte sempre già configurata.

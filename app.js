@@ -633,12 +633,27 @@ async function testConnection() {
     const { error } = await client.from('fanta_teams').select('id').limit(1);
     if (error) throw error;
     setStatus('Connesso', true);
+    updateConnInfo(true, null);
     await refreshTeams();
     await refreshPlayers();
   } catch (err) {
+    const msg = String((err && err.message) || err);
     setStatus('Errore di connessione', false);
-    toast('Connessione fallita: ' + err.message, 'error');
+    updateConnInfo(false, msg);
+    toast('Connessione fallita: ' + msg, 'error');
   }
+}
+
+// Mostra nella tab Supabase il progetto attivo e l'esito della connessione.
+function updateConnInfo(ok, msg) {
+  const el = $('#conn-info-text');
+  if (!el) return;
+  const project = (config.supabaseUrl || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+  el.innerHTML = ok
+    ? `Connesso al progetto <code>${esc(project)}</code> — API raggiungibile.`
+    : `Errore di connessione: <code>${esc(msg)}</code><br>` +
+      `Controlla che la pagina sia servita via <code>http(s)://</code> (non <code>file://</code>)` +
+      ` e che il dispositivo raggiunga <code>supabase.co</code> (nessun firewall/ADB che la blocchi).`;
 }
 
 /* ---------------- Autenticazione admin ---------------- */
